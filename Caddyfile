@@ -1,4 +1,17 @@
+# Two sites on this server: E-J Success and the portfolio (its own repository and compose
+# file; reached over the shared "edge" network). Caddy gets a certificate for each name.
+
+(common) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
 {$DOMAIN} {
+	import common
 	encode zstd gzip
 
 	# Matches the 25 MB server-action limit in next.config.ts, plus headroom.
@@ -6,12 +19,19 @@
 		max_size 30MB
 	}
 
-	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		X-Content-Type-Options "nosniff"
-		Referrer-Policy "strict-origin-when-cross-origin"
-		-Server
-	}
-
 	reverse_proxy app:3000
+}
+
+{$PORTFOLIO_DOMAIN} {
+	import common
+
+	# E-J Success used to live here: send its old links to the new address.
+	@ejs path /login /student /student/* /teacher /teacher/* /admin /admin/* /attempts/* /media/* /users/* /profile /leaderboard
+	redir @ejs https://{$DOMAIN}{uri} permanent
+
+	reverse_proxy portfolio:8080
+}
+
+www.{$PORTFOLIO_DOMAIN} {
+	redir https://{$PORTFOLIO_DOMAIN}{uri} permanent
 }

@@ -1,7 +1,9 @@
-# Production stack: Postgres, the app, and Caddy in front (Let's Encrypt certificate for $DOMAIN).
+# Production stack: Postgres, the app, and Caddy in front (Let's Encrypt certificates).
+# Caddy also serves the portfolio on $PORTFOLIO_DOMAIN; that container has its own repository.
 # Session cookies are `secure` in production, so the app must be reached over HTTPS.
 #
 #   cp .env.production.example .env   # then fill it in
+#   docker network create edge         # once per server, shared with the portfolio
 #   docker compose up -d --build
 
 services:
@@ -49,13 +51,22 @@ services:
       - "443:443/udp"
     environment:
       DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+      PORTFOLIO_DOMAIN: ${PORTFOLIO_DOMAIN:?set PORTFOLIO_DOMAIN in .env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
+    networks:
+      - default
+      - edge
 
 volumes:
   pg-data:
   uploads:
   caddy-data:
   caddy-config:
+
+networks:
+  # Shared with the portfolio stack; created by hand, see the top of this file.
+  edge:
+    external: true
